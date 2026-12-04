@@ -2,8 +2,8 @@ name: Update Hotstar Cookie
 
 on:
   schedule:
-    - cron: '*/15 * * * *'  # every 15 minutes
-  workflow_dispatch:        # manual trigger
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
 
 jobs:
   update:
@@ -16,12 +16,11 @@ jobs:
       - name: Fetch latest cookie from source
         id: cookie
         run: |
-          SOURCE_URL="https://raw.githubusercontent.com/sportlive18/sportlink-update/refs/heads/main/tstar.m3u"
+          SOURCE_URL="https://raw.githubusercontent.com/Diljan707/new/refs/heads/main/playlist.m3u"
 
-          # Pull the cookie value from the first #EXTVLCOPT:http-cookie= line
           COOKIE=$(curl -sf "$SOURCE_URL" \
-            | grep -m1 '^#EXTVLCOPT:http-cookie=' \
-            | sed 's/#EXTVLCOPT:http-cookie=//')
+            | grep -m1 'livetv\.hotstar\.com' \
+            | grep -oP 'Cookie=\K[^|&"]+')
 
           if [ -z "$COOKIE" ]; then
             echo "ERROR: Could not extract cookie from source" >&2
@@ -41,18 +40,12 @@ jobs:
             exit 1
           fi
 
-          # 1. Replace #EXTVLCOPT:http-cookie= lines
           sed -i "s|#EXTVLCOPT:http-cookie=hdntl=.*|#EXTVLCOPT:http-cookie=$COOKIE|g" "$FILE"
-
-          # 2. Replace cookie value inside #EXTHTTP JSON lines
-          #    Pattern: "Cookie":"hdntl=..."}  →  "Cookie":"<new>"}
           sed -i "s|\"Cookie\":\"hdntl=[^\"]*\"|\"Cookie\":\"$COOKIE\"|g" "$FILE"
-
-          # 3. Replace cookie in stream URLs (?|cookie=hdntl=... or &cookie=hdntl=...)
-          sed -i "s|cookie=hdntl=[^&\"| ]*|cookie=$COOKIE|g" "$FILE"
+          sed -i "s|Cookie=hdntl=[^|&\" ]*|Cookie=$COOKIE|g" "$FILE"
 
           echo "Patched. Sample lines after update:"
-          grep -m3 "http-cookie\|\"Cookie\"" "$FILE"
+          grep -m3 "http-cookie\|\"Cookie\"\|Cookie=" "$FILE"
 
       - name: Commit and push if changed
         run: |
